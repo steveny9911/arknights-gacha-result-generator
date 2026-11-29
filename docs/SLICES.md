@@ -11,6 +11,7 @@ Work top to bottom. Each slice has a clear "done" check and only depends on earl
 | 5 | Public API + CLI | Done; verified from a separate Bun project via a `file:` dependency |
 | 6 | Web page | Done; API verified with curl, page JS not tried in a browser |
 | 7 | Packaging | Skipped: the only consumer is `~/weabot` via a local `file:` dependency, and it always runs online. To publish later: add `files`, drop `"private": true`, decide between TS source and a build with `.d.ts` |
+| 8 | Operator full-body art | Done: `getOperatorArt`, checked against live GitHub |
 
 `bun test`, `bun run typecheck` and `bun run cli -- --seed 52` are the quick health checks.
 
@@ -112,6 +113,15 @@ Verified from a scratch project with a `file:` dependency: it imports the TS sou
 Done: `bun run web` serves one page with pity and seed fields, a Pull button and a Download link. `/api/pull?pity=N&seed=N` returns a PNG
 (400 for a bad pity or seed, 500 with the error message if rendering fails). Binds to 127.0.0.1 only: it is a demo page, so renders are not queued or rate limited. Verified with curl: 200 PNG, same seed gives identical bytes. The page's JavaScript was not exercised in a browser.
 
+## Slice 8: operator art (`getOperatorArt`)
+`getOperatorArt(id, { elite, size, format, cacheDir, provider })` returns `{ image, operator, elite, size }`. Source: `ArknightsAssets2` cn,
+`assets/dyn/arts/characters/<id>/<id>_{1,2}[b].png`, transparent, elite 2 about 2072x2232 (0.6 to 5 MB), `b` is a smaller copy (about 946x1019).
+All 322 headhunting operators have a folder. Not every file has a `b` copy (Amiya has `_2b` but no `_1b`), and operators without elite 2 only have `_1`,
+so both options fall back and the result reports what was found. `pickArtFile` (pure) picks the file; the elite is matched before the size.
+The GitHub provider lists each operator's folder once (cached 7 days) and caches the image under `cache/art/<id>/`. Skins (`#`) and `_1+` are never chosen.
+`format: "webp"` re-encodes at quality 95: on Amiya elite 2 that is 812 KB against 3.6 MB for the PNG. Re-encoding the PNG losslessly saves only 1 to 4%, so the PNG is returned as it is.
+`DataProvider.getFullArt` is required, so a custom provider needs it to use `getOperatorArt`. The ten-pull montage still uses the 180x360 portraits (see item 7 below).
+
 ## Known issues and ideas for later
 
 ### Visual differences from the game (slice 4)
@@ -126,8 +136,8 @@ Ordered roughly by how visible they are.
 5. **6-star panel art missing.** We draw a dark panel with orange halftone dots; the real one is richer (orange-red dots, a glow blob).
    Needs the missing atlas page.
 6. **No bright glow blob** (the soft orange disc near the top of some 6-star columns).
-7. **Soft portraits.** The 180x360 source is scaled 1.5x to fill the 183x550 panel. A higher-resolution portrait set would fix it;
-   none found.
+7. **Soft portraits.** The 180x360 source is scaled 1.5x to fill the 183x550 panel. The full-body art from slice 8 is much larger and
+   could replace it, but needs a crop that keeps the face in the panel.
 8. **Sparkle look** (count, size, brightness) is a judgment call from two screenshots; the purple 4-star columns can look starry.
 9. **Floor reflection strength** is a judgment call (see above). It is one table in `background.ts` (`PROFILE`).
 10. **Only the left padding of the screenshot was sampled** for the background; the right padding differs (for example 64,58,65 vs
