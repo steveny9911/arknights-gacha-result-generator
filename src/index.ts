@@ -2,12 +2,12 @@
 // Stable surface: generateTenPullImage, getOperatorArt and their types, seededRng, and the DataProvider interface.
 // The rest (tenPull, buildBanner, createGithubProvider) is exported for building your own provider or banner.
 //   import { generateTenPullImage } from "arknights-gacha-result-generator";
+import sharp from "sharp";
 import { tenPull } from "./gacha/gacha.ts";
 import { buildBanner } from "./data/pool.ts";
 import { createGithubProvider } from "./data/github.ts";
 import type { ArtElite, ArtSize } from "./data/images.ts";
 import type { DataProvider } from "./data/provider.ts";
-import sharp from "sharp";
 import { renderMontage } from "./render/montage.ts";
 import type { Banner, Operator, Rng, Tier } from "./types.ts";
 
@@ -117,5 +117,5 @@ export { seededRng } from "./gacha/seeded-rng.ts";
 export { buildBanner } from "./data/pool.ts";
 export { createGithubProvider, type GithubProviderOptions } from "./data/github.ts";
 export type { DataProvider } from "./data/provider.ts";
-export type { ArtElite, ArtSize } from "./data/images.ts";
+export type { ArtChoice, ArtElite, ArtSize } from "./data/images.ts";
 export type { Banner, Operator, Profession, Rng, TenPullResult, Tier } from "./types.ts";
