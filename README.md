@@ -18,6 +18,7 @@ Library use (from another Bun project, e.g. `bun add file:../arknights-gacha-res
 import { generateTenPullImage, seededRng } from "arknights-gacha-result-generator";
 const { image, pulls, finalPity } = await generateTenPullImage({ rng: seededRng(42) });
 await Bun.write("pull.png", image);
+const next = await generateTenPullImage({ startPity: finalPity }); // chain the next ten-pull
 ```
 
 Options, all optional: `startPity` (whole number, 0 to 98), `guaranteeFiveStar` (default `false`; `true` forces the last pull to 5★ or better if none of the ten was,

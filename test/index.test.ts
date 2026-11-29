@@ -26,7 +26,7 @@ const fakeProvider: DataProvider = {
 };
 
 describe("generateTenPullImage", () => {
-  test("returns a 1920x1080 PNG, ten operators and their details in pull order", async () => {
+  test("returns a 1920x1080 PNG, ten operators with their details", async () => {
     const { image, pulls } = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(1) });
     const meta = await sharp(image).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["png", 1920, 1080]);
@@ -42,17 +42,11 @@ describe("generateTenPullImage", () => {
     expect(Buffer.from(a.image).equals(Buffer.from(b.image))).toBe(true);
   });
 
-  test("finalPity is a pity count that can start the next ten-pull", async () => {
-    const { finalPity } = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(1) });
-    expect(Number.isInteger(finalPity)).toBe(true);
-    expect(finalPity).toBeGreaterThanOrEqual(0);
-    expect(finalPity).toBeLessThanOrEqual(98);
-    await generateTenPullImage({ provider: fakeProvider, startPity: finalPity, rng: seededRng(2) });
-  });
-
   test("startPity is honoured", async () => {
-    const { pulls } = await generateTenPullImage({ provider: fakeProvider, startPity: 98, rng: seededRng(1) });
+    const { pulls, finalPity } = await generateTenPullImage({ provider: fakeProvider, startPity: 98, rng: seededRng(1) });
     expect(pulls[0]!.id).toBe("char_6");
+    // finalPity counts the pulls since the last 6-star.
+    expect(finalPity).toBe(pulls.length - 1 - pulls.map((op) => op.rarity).lastIndexOf(6));
   });
 
   test("a custom banner limits who can be pulled", async () => {

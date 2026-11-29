@@ -27,6 +27,7 @@ export interface GenerateOptions {
 }
 
 export interface GenerateResult {
+  /** PNG or WebP bytes, per `format`. */
   image: Uint8Array;
   /** The ten operators in pull order, with name, rarity and profession. */
   pulls: Operator[];
