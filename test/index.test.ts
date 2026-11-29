@@ -27,18 +27,18 @@ const fakeProvider: DataProvider = {
 
 describe("generateTenPullImage", () => {
   test("returns a 1920x1080 PNG, ten operators and their details in pull order", async () => {
-    const { image, pulls, result } = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(1) });
+    const { image, pulls } = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(1) });
     const meta = await sharp(image).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["png", 1920, 1080]);
-    expect(result.operators).toHaveLength(10);
-    expect(pulls.map((op) => op.id)).toEqual(result.operators);
+    expect(pulls).toHaveLength(10);
     for (const op of pulls) expect(op).toEqual(operators[op.id]!);
   });
 
   test("the same seed gives the same pull and the same image", async () => {
     const a = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(5) });
     const b = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(5) });
-    expect(a.result).toEqual(b.result);
+    expect(a.pulls).toEqual(b.pulls);
+    expect(a.finalPity).toBe(b.finalPity);
     expect(Buffer.from(a.image).equals(Buffer.from(b.image))).toBe(true);
   });
 
@@ -51,14 +51,14 @@ describe("generateTenPullImage", () => {
   });
 
   test("startPity is honoured", async () => {
-    const { result } = await generateTenPullImage({ provider: fakeProvider, startPity: 98, rng: seededRng(1) });
-    expect(result.operators[0]).toBe("char_6");
+    const { pulls } = await generateTenPullImage({ provider: fakeProvider, startPity: 98, rng: seededRng(1) });
+    expect(pulls[0]!.id).toBe("char_6");
   });
 
   test("a custom banner limits who can be pulled", async () => {
     const banner = { pool: { 3: ["char_3"], 4: ["char_3"], 5: ["char_5"], 6: ["char_5"] } };
-    const { result } = await generateTenPullImage({ provider: fakeProvider, banner, rng: seededRng(3) });
-    for (const id of result.operators) expect(["char_3", "char_5"]).toContain(id);
+    const { pulls } = await generateTenPullImage({ provider: fakeProvider, banner, rng: seededRng(3) });
+    for (const { id } of pulls) expect(["char_3", "char_5"]).toContain(id);
   });
 
   test("a bad startPity is rejected", async () => {
