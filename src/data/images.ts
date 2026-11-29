@@ -29,3 +29,30 @@ export const PANEL_FILES: Partial<Record<Tier, string>> = { 3: "back_low_1_3.png
 export function starsFile(tier: Tier): string {
   return `rarity_${tier - 1}.png`;
 }
+
+export type ArtElite = 1 | 2;
+export type ArtSize = "full" | "half";
+
+/** What was asked for, and also what `pickArtFile` reports it found. */
+export interface ArtChoice {
+  elite: ArtElite;
+  size: ArtSize;
+}
+
+/**
+ * Full-body art file for an operator: `<id>_<elite>.png`, or `<id>_<elite>b.png` for the half-size copy.
+ * Falls back from elite 2 to 1 and from half to full, keeping the requested elite before the requested size.
+ * Skins (`<id>_name#N.png`) are never chosen because the names are built, not matched.
+ * @param files File names in the operator's folder under `arts/characters`.
+ * @returns The file and the elite and size it actually has.
+ * @throws {Error} If no variant exists.
+ */
+export function pickArtFile(id: string, files: ReadonlySet<string>, want: ArtChoice): ArtChoice & { file: string } {
+  for (let elite = want.elite; elite >= 1; elite--) {
+    for (const size of want.size === "half" ? (["half", "full"] as const) : (["full"] as const)) {
+      const file = `${id}_${elite}${size === "half" ? "b" : ""}.png`;
+      if (files.has(file)) return { file, elite: elite as ArtElite, size };
+    }
+  }
+  throw new Error(`No art found for ${id}`);
+}
