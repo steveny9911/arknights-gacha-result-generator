@@ -62,6 +62,13 @@ function memoFor<T>(ttlMs: number, make: () => Promise<T>): () => Promise<T> {
   };
 }
 
+/** File names from a GitHub tree listing. */
+function fileNames(listing: Uint8Array, what: string): Set<string> {
+  const { tree, truncated } = JSON.parse(new TextDecoder().decode(listing)) as { tree: Array<{ path: string }>; truncated?: boolean };
+  if (truncated) throw new Error(`GitHub returned a truncated ${what}`);
+  return new Set(tree.map((entry) => entry.path));
+}
+
 export interface GithubProviderOptions {
   /** Where downloads are cached. Default `./cache`. */
   cacheDir?: string;
@@ -101,28 +108,13 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
     }
   };
 
-  const loadPortraitFiles = memoFor(TABLE_MAX_AGE_MS, async () => {
-    const bytes = await fetchCached(portraitListingUrl, `${cacheDir}/charportraits.json`, tableOptions);
-    const listing = JSON.parse(new TextDecoder().decode(bytes)) as { tree: Array<{ path: string }>; truncated?: boolean };
-    if (listing.truncated) throw new Error("GitHub returned a truncated portrait listing");
-    return new Set(listing.tree.map((entry) => entry.path));
-  });
+  const loadPortraitFiles = memoFor(TABLE_MAX_AGE_MS, async () =>
+    fileNames(await fetchCached(portraitListingUrl, `${cacheDir}/charportraits.json`, tableOptions), "portrait listing"),
+  );
 
-  /** File names in one operator's art folder. Looked up on first use, then shared like the portrait listing. */
-  const artFileLoaders = new Map<string, () => Promise<Set<string>>>();
-  const loadArtFiles = (id: string) => {
-    let load = artFileLoaders.get(id);
-    if (!load) {
-      load = memoFor(TABLE_MAX_AGE_MS, async () => {
-        const bytes = await fetchCached(artListingUrl(id), `${cacheDir}/art/${id}/listing.json`, tableOptions);
-        const listing = JSON.parse(new TextDecoder().decode(bytes)) as { tree: Array<{ path: string }>; truncated?: boolean };
-        if (listing.truncated) throw new Error(`GitHub returned a truncated art listing for ${id}`);
-        return new Set(listing.tree.map((entry) => entry.path));
-      });
-      artFileLoaders.set(id, load);
-    }
-    return load();
-  };
+  /** File names in one operator's art folder. The listing is cached on disk, so no memo is needed. */
+  const loadArtFiles = async (id: string) =>
+    fileNames(await fetchCached(artListingUrl(id), `${cacheDir}/art/${id}/listing.json`, tableOptions), `art listing for ${id}`);
 
   return {
     async getOperators() {

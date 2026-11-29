@@ -115,12 +115,9 @@ Done: `bun run web` serves one page with pity and seed fields, a Pull button and
 
 ## Slice 8: operator art (`getOperatorArt`)
 `getOperatorArt(id, { elite, size, format, cacheDir, provider })` returns `{ image, operator, elite, size }`. Source: `ArknightsAssets2` cn,
-`assets/dyn/arts/characters/<id>/<id>_{1,2}[b].png`, transparent, elite 2 about 2072x2232 (0.6 to 5 MB), `b` is a smaller copy (about 946x1019).
-All 322 headhunting operators have a folder. Not every file has a `b` copy (Amiya has `_2b` but no `_1b`), and operators without elite 2 only have `_1`,
-so both options fall back and the result reports what was found. `pickArtFile` (pure) picks the file; the elite is matched before the size.
-The GitHub provider lists each operator's folder once (cached 7 days) and caches the image under `cache/art/<id>/`. Skins (`#`) and `_1+` are never chosen.
-`format: "webp"` re-encodes at quality 95: on Amiya elite 2 that is 812 KB against 3.6 MB for the PNG. Re-encoding the PNG losslessly saves only 1 to 4%, so the PNG is returned as it is.
-`DataProvider.getFullArt` is required, so a custom provider needs it to use `getOperatorArt`. The ten-pull montage still uses the 180x360 portraits (see item 7 below).
+`assets/dyn/arts/characters/<id>/<id>_{1,2}[b].png` (transparent; `b` is a half-size copy, but not every file has one). Elite and size fall back
+and the result reports what was found; the elite is matched before the size. The PNG is returned untouched (lossless re-encoding saves 1 to 4%);
+`format: "webp"` re-encodes at quality 95 (about 4x smaller). `DataProvider.getFullArt` is required. The montage still uses the 180x360 portraits (item 7 below).
 
 ## Known issues and ideas for later
 

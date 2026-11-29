@@ -48,11 +48,12 @@ export interface ArtChoice {
  * @throws {Error} If no variant exists.
  */
 export function pickArtFile(id: string, files: ReadonlySet<string>, want: ArtChoice): ArtChoice & { file: string } {
-  for (let elite = want.elite; elite >= 1; elite--) {
-    for (const size of want.size === "half" ? (["half", "full"] as const) : (["full"] as const)) {
-      const file = `${id}_${elite}${size === "half" ? "b" : ""}.png`;
-      if (files.has(file)) return { file, elite: elite as ArtElite, size };
-    }
+  for (const elite of [2, 1] as const) {
+    if (elite > want.elite) continue;
+    const half = `${id}_${elite}b.png`;
+    const full = `${id}_${elite}.png`;
+    if (want.size === "half" && files.has(half)) return { file: half, elite, size: "half" };
+    if (files.has(full)) return { file: full, elite, size: "full" };
   }
   throw new Error(`No art found for ${id}`);
 }
