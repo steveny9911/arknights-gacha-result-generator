@@ -1,6 +1,6 @@
 # arknights-gacha-result-generator
 
-Generates an image of an Arknights 10-pull headhunting result: 10 operator portraits with class icons.
+Generates an image of an Arknights 10-pull headhunting result: 10 operator portraits with class icons. Also returns an operator's full-body art.
 
 ![Sample 10-pull result (seed 6)](docs/sample.webp)
 
@@ -29,11 +29,23 @@ Bad `startPity` or seeds throw a `RangeError`.
 Returns `{ image, pulls, finalPity }`: the image bytes, the ten operators in pull order (`name`, `nameEn`, `rarity`, `profession`, `id`; `name` is Chinese,
 `nameEn` is English: the English client's name, else the zh_CN `appellation`, else `name`), and the pity after the last pull (pass it as the next `startPity`).
 
+Full-body art of one operator (transparent background, 2072x2232 at elite 2):
+
+```ts
+import { getOperatorArt } from "arknights-gacha-result-generator";
+const { image, operator, elite, size } = await getOperatorArt("char_002_amiya", { elite: 2, size: "half", format: "webp" });
+await Bun.write("amiya.webp", image);
+```
+
+Options, all optional: `elite` (`2` is the default; `1` is the normal art), `size` (`"full"` default, or `"half"`, about 4x fewer bytes), `format` (`"png"` is the original
+file, 0.6 to 5 MB; `"webp"` is lossy at quality 95 and about 4x smaller), `cacheDir`, `provider`. Operators without elite 2 art get elite 1, and art without a half-size copy
+comes back full size; `elite` and `size` in the result say which you got. An unknown id throws.
+
 Things to know when calling it from another project:
-- A custom `DataProvider` must return `nameEn` on every operator.
+- A custom `DataProvider` must return `nameEn` on every operator, and implement `getFullArt` if you call `getOperatorArt`.
 - **Set `cacheDir` to an absolute path.** The default `./cache` is relative to wherever your process runs, so a different working directory
   means a new cache and a full re-download. The first pull downloads what it needs from GitHub; after that it is served from disk.
-  The operator table and portrait listing refresh after 7 days (the old copy is used if GitHub can't be reached). Images are kept forever.
+  The operator table and portrait listing refresh after 7 days (the old copy is used if GitHub can't be reached). Images are kept forever (full art is 0.6 to 5 MB per operator, so caching every operator takes about 1 GB).
 - The default provider is reused across calls with the same `cacheDir`, so calling in a loop is cheap. A render takes about 1.7 seconds.
 - The package exports TypeScript source. Bun runs it as is; if you typecheck with `tsc`, set `allowImportingTsExtensions` (with `noEmit`)
   in your tsconfig.
