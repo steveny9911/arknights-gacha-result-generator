@@ -18,7 +18,7 @@ const { values } = parseArgs({
 
 try {
   const out = values.out ?? "out/pull.png";
-  const { image, pulls, result } = await generateTenPullImage({
+  const { image, pulls, finalPity } = await generateTenPullImage({
     startPity: Number(values.pity),
     guaranteeFiveStar: values.guarantee,
     rng: values.seed === undefined ? undefined : seededRng(Number(values.seed)),
@@ -26,7 +26,7 @@ try {
 
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, image);
-  console.log(`Wrote ${out} (final pity ${result.finalPity})`);
+  console.log(`Wrote ${out} (final pity ${finalPity})`);
   for (const op of pulls) console.log(`${op.rarity}★ ${op.profession.padEnd(8)} ${op.name} (${op.id})`);
 } catch (error) {
   console.error(`Error: ${error instanceof Error ? error.message : error}`);

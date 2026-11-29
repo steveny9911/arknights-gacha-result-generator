@@ -16,8 +16,9 @@ Library use (from another Bun project, e.g. `bun add file:../arknights-gacha-res
 
 ```ts
 import { generateTenPullImage, seededRng } from "arknights-gacha-result-generator";
-const { image, result } = await generateTenPullImage({ rng: seededRng(42) });
+const { image, pulls, finalPity } = await generateTenPullImage({ rng: seededRng(42) });
 await Bun.write("pull.png", image);
+const next = await generateTenPullImage({ startPity: finalPity }); // chain the next ten-pull
 ```
 
 Options, all optional: `startPity` (whole number, 0 to 98), `guaranteeFiveStar` (default `false`; `true` forces the last pull to 5★ or better if none of the ten was,
@@ -25,8 +26,8 @@ as the game does for a banner's first ten pulls), `rng` (one source for the pull
 reproduces an image), `format` (`"png"` or `"webp"`), `cacheDir`, `banner`, `provider` (your own `DataProvider`).
 `"png"` is exact and about 1.5 MB; `"webp"` is lossy (quality 95) and about 0.4 MB.
 Bad `startPity` or seeds throw a `RangeError`.
-Returns `{ image, pulls, result }`: the image bytes, the ten operators in pull order (`name`, `nameEn`, `rarity`, `profession`, `id`; `name` is Chinese,
-`nameEn` is English: the English client's name, else the zh_CN `appellation`, else `name`), and the raw pull (`result.operators` ids, `result.finalPity`).
+Returns `{ image, pulls, finalPity }`: the image bytes, the ten operators in pull order (`name`, `nameEn`, `rarity`, `profession`, `id`; `name` is Chinese,
+`nameEn` is English: the English client's name, else the zh_CN `appellation`, else `name`), and the pity after the last pull (pass it as the next `startPity`).
 
 Things to know when calling it from another project:
 - A custom `DataProvider` must return `nameEn` on every operator.

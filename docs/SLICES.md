@@ -105,7 +105,7 @@ Aceship/Arknight-Images, kiraio-moe/Arknights-Base). The stage behind the column
 `bun run cli -- [--out path] [--pity N] [--seed N]` works end to end and `generateTenPullImage()` wires provider, pull, and renderer.
 Option surface is final: `banner`, `startPity`, `rng`, `format`, `cacheDir`, `provider`. `halftoneMask` and `panelImages` are no longer public;
 they always come from the provider. `seededRng` is exported. `test/index.test.ts` covers the API with a fake provider (no network).
-`generateTenPullImage` returns `{ image, pulls, result }`; `pulls` is the ten `Operator` objects (name, nameEn, rarity, profession) in pull order.
+`generateTenPullImage` returns `{ image, pulls, finalPity }`; `pulls` is the ten `Operator` objects (name, nameEn, rarity, profession) in pull order, `finalPity` the pity after the last pull.
 Verified from a scratch project with a `file:` dependency: it imports the TS source and renders a seeded pull.
 
 ## Slice 6: web page (`web/`)
