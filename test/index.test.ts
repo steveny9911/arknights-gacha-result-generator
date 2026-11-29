@@ -19,6 +19,7 @@ const operators: Record<string, Operator> = Object.fromEntries(
 const fakeProvider: DataProvider = {
   getOperators: async () => operators,
   getPortrait: () => png(180, 360),
+  getFullArt: async (_id, want) => ({ image: await png(64, 64), ...want }),
   getClassIcon: () => png(108, 109),
   getStars: () => png(100, 30),
   getPanelImage: async () => undefined,

@@ -1,4 +1,5 @@
 import type { Operator, Profession, Tier } from "../types.ts";
+import type { ArtChoice } from "./images.ts";
 
 /**
  * Where operator data and images come from. The renderer and public API only
@@ -10,6 +11,8 @@ export interface DataProvider {
   getOperators(): Promise<Record<string, Operator>>;
   /** Portrait image bytes (PNG) for an operator id. */
   getPortrait(operatorId: string): Promise<Uint8Array>;
+  /** Full-body art (PNG) for an operator. Falls back to the elite and size it has; the result says which. */
+  getFullArt(operatorId: string, want: ArtChoice): Promise<ArtChoice & { image: Uint8Array }>;
   /** Class icon image bytes (PNG) for a profession: black glyph on a white tile. */
   getClassIcon(profession: Profession): Promise<Uint8Array>;
   /** Row of white stars (PNG, transparent) for a tier. */
