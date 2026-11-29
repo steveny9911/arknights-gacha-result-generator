@@ -32,6 +32,8 @@ export interface GenerateResult {
   pulls: Operator[];
   /** The raw pull: operator ids and the pity left after the last pull. */
   result: TenPullResult;
+  /** Pity after the last pull, 0 to 98. Pass it as `startPity` to chain into the next ten-pull. */
+  finalPity: number;
 }
 
 /** One default provider per cache folder, so repeated calls (a long-running bot) reuse the parsed table and listing. */
@@ -73,7 +75,7 @@ export async function generateTenPullImage(opts: GenerateOptions = {}): Promise<
   const [halftoneMask, ...panels] = await Promise.all([provider.getHalftoneMask(), ...tiers.map((tier) => provider.getPanelImage(tier))]);
   const panelImages = Object.fromEntries(tiers.flatMap((tier, i) => (panels[i] ? [[tier, panels[i]]] : [])));
   const image = await renderMontage(entries, { format: opts.format, halftoneMask, panelImages, rng: opts.rng });
-  return { image, pulls, result };
+  return { image, pulls, result, finalPity: result.finalPity };
 }
 
 export { tenPull } from "./gacha/gacha.ts";

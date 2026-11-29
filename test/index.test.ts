@@ -42,6 +42,14 @@ describe("generateTenPullImage", () => {
     expect(Buffer.from(a.image).equals(Buffer.from(b.image))).toBe(true);
   });
 
+  test("finalPity is a pity count that can start the next ten-pull", async () => {
+    const { finalPity } = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(1) });
+    expect(Number.isInteger(finalPity)).toBe(true);
+    expect(finalPity).toBeGreaterThanOrEqual(0);
+    expect(finalPity).toBeLessThanOrEqual(98);
+    await generateTenPullImage({ provider: fakeProvider, startPity: finalPity, rng: seededRng(2) });
+  });
+
   test("startPity is honoured", async () => {
     const { result } = await generateTenPullImage({ provider: fakeProvider, startPity: 98, rng: seededRng(1) });
     expect(result.operators[0]).toBe("char_6");
