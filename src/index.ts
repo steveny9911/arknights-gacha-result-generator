@@ -1,11 +1,13 @@
 // Public API. This is the entry point other Bun projects import.
-// Stable surface: generateTenPullImage and its types, seededRng, and the DataProvider interface.
+// Stable surface: generateTenPullImage, getOperatorArt and their types, seededRng, and the DataProvider interface.
 // The rest (tenPull, buildBanner, createGithubProvider) is exported for building your own provider or banner.
 //   import { generateTenPullImage } from "arknights-gacha-result-generator";
 import { tenPull } from "./gacha/gacha.ts";
 import { buildBanner } from "./data/pool.ts";
 import { createGithubProvider } from "./data/github.ts";
+import type { ArtElite, ArtSize } from "./data/images.ts";
 import type { DataProvider } from "./data/provider.ts";
+import sharp from "sharp";
 import { renderMontage } from "./render/montage.ts";
 import type { Banner, Operator, Rng, Tier } from "./types.ts";
 
@@ -77,9 +79,43 @@ export async function generateTenPullImage(opts: GenerateOptions = {}): Promise<
   return { image, pulls, finalPity: result.finalPity };
 }
 
+export interface GetOperatorArtOptions {
+  /** 2 is the elite 2 art, 1 the normal art. Default 2; operators without elite 2 art get 1. */
+  elite?: ArtElite;
+  /** "half" is a smaller copy of the art. Default "full"; art without a half-size copy comes back full. */
+  size?: ArtSize;
+  /** "png" is the original file. "webp" is lossy (quality 95) and about 4x smaller. Default "png". */
+  format?: "png" | "webp";
+  /** Where the default provider caches downloads. Default `./cache`. Ignored when `provider` is set. */
+  cacheDir?: string;
+  /** Defaults to the GitHub-backed, disk-cached provider. */
+  provider?: DataProvider;
+}
+
+export interface OperatorArt {
+  /** Full-body art with a transparent background, PNG or WebP bytes per `format`. */
+  image: Uint8Array;
+  operator: Operator;
+  /** The art that was found, which can differ from the one asked for. */
+  elite: ArtElite;
+  size: ArtSize;
+}
+
+/** Full-body art of one operator, e.g. `getOperatorArt("char_002_amiya", { elite: 2, format: "webp" })`. */
+export async function getOperatorArt(id: string, opts: GetOperatorArtOptions = {}): Promise<OperatorArt> {
+  const provider = opts.provider ?? defaultProvider(opts.cacheDir);
+  const operator = (await provider.getOperators())[id];
+  if (!operator) throw new Error(`Unknown operator id: ${id}`);
+
+  const art = await provider.getFullArt(id, { elite: opts.elite ?? 2, size: opts.size ?? "full" });
+  const image = opts.format === "webp" ? await sharp(art.image).webp({ quality: 95 }).toBuffer() : art.image;
+  return { image, operator, elite: art.elite, size: art.size };
+}
+
 export { tenPull } from "./gacha/gacha.ts";
 export { seededRng } from "./gacha/seeded-rng.ts";
 export { buildBanner } from "./data/pool.ts";
 export { createGithubProvider, type GithubProviderOptions } from "./data/github.ts";
 export type { DataProvider } from "./data/provider.ts";
+export type { ArtElite, ArtSize } from "./data/images.ts";
 export type { Banner, Operator, Profession, Rng, TenPullResult, Tier } from "./types.ts";

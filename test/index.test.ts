@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import sharp from "sharp";
-import { generateTenPullImage, seededRng, type DataProvider, type Operator, type Tier } from "../src/index.ts";
+import { generateTenPullImage, getOperatorArt, seededRng, type DataProvider, type Operator, type Tier } from "../src/index.ts";
 
 const png = async (w: number, h: number) =>
   new Uint8Array(
@@ -70,5 +70,42 @@ describe("generateTenPullImage", () => {
   test("a provider failure rejects the call", async () => {
     const broken = { ...fakeProvider, getPortrait: () => Promise.reject(new Error("no portrait")) };
     await expect(generateTenPullImage({ provider: broken, rng: seededRng(1) })).rejects.toThrow("no portrait");
+  });
+});
+
+describe("getOperatorArt", () => {
+  test("returns the provider's PNG bytes untouched, with the operator", async () => {
+    const original = await png(64, 48);
+    const provider = { ...fakeProvider, getFullArt: async (_id: string, want: { elite: 1 | 2; size: "full" | "half" }) => ({ image: original, ...want }) };
+    const art = await getOperatorArt("char_6", { provider });
+    expect(art.image).toBe(original);
+    expect(art.operator).toEqual(operators.char_6!);
+    expect([art.elite, art.size]).toEqual([2, "full"]);
+  });
+
+  test("passes elite and size on, and reports the art it was given instead", async () => {
+    const asked: unknown[] = [];
+    const provider = {
+      ...fakeProvider,
+      getFullArt: async (_id: string, want: unknown) => (asked.push(want), { image: await png(8, 8), elite: 1 as const, size: "full" as const }),
+    };
+    const art = await getOperatorArt("char_3", { provider, elite: 2, size: "half" });
+    expect(asked).toEqual([{ elite: 2, size: "half" }]);
+    expect([art.elite, art.size]).toEqual([1, "full"]);
+  });
+
+  test('format "webp" re-encodes to WebP and keeps the size', async () => {
+    const art = await getOperatorArt("char_5", { provider: fakeProvider, format: "webp" });
+    const meta = await sharp(art.image).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 64, 64]);
+  });
+
+  test("an unknown id is an error", async () => {
+    await expect(getOperatorArt("ghost", { provider: fakeProvider })).rejects.toThrow("Unknown operator id: ghost");
+  });
+
+  test("a provider failure rejects the call", async () => {
+    const broken = { ...fakeProvider, getFullArt: () => Promise.reject(new Error("no art")) };
+    await expect(getOperatorArt("char_6", { provider: broken })).rejects.toThrow("no art");
   });
 });
