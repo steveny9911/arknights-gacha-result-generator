@@ -7,7 +7,7 @@ import { buildBanner } from "./data/pool.ts";
 import { createGithubProvider } from "./data/github.ts";
 import type { DataProvider } from "./data/provider.ts";
 import { renderMontage } from "./render/montage.ts";
-import type { Banner, Operator, Rng, TenPullResult, Tier } from "./types.ts";
+import type { Banner, Operator, Rng, Tier } from "./types.ts";
 
 export interface GenerateOptions {
   /** Defaults to a standard banner built from the provider's operator table. */
@@ -30,8 +30,6 @@ export interface GenerateResult {
   image: Uint8Array;
   /** The ten operators in pull order, with name, rarity and profession. */
   pulls: Operator[];
-  /** The raw pull: operator ids and the pity left after the last pull. */
-  result: TenPullResult;
   /** Pity after the last pull, 0 to 98. Pass it as `startPity` to chain into the next ten-pull. */
   finalPity: number;
 }
@@ -75,7 +73,7 @@ export async function generateTenPullImage(opts: GenerateOptions = {}): Promise<
   const [halftoneMask, ...panels] = await Promise.all([provider.getHalftoneMask(), ...tiers.map((tier) => provider.getPanelImage(tier))]);
   const panelImages = Object.fromEntries(tiers.flatMap((tier, i) => (panels[i] ? [[tier, panels[i]]] : [])));
   const image = await renderMontage(entries, { format: opts.format, halftoneMask, panelImages, rng: opts.rng });
-  return { image, pulls, result, finalPity: result.finalPity };
+  return { image, pulls, finalPity: result.finalPity };
 }
 
 export { tenPull } from "./gacha/gacha.ts";
