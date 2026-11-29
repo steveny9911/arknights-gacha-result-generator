@@ -2,6 +2,7 @@
 //   tables : Kengxxiao/ArknightsGameData  zh_CN/gamedata/excel/character_table.json
 //   English names : ArknightsAssets/ArknightsGamedata  en/gamedata/excel/character_table.json (optional)
 //   images : ArknightsAssets2 (cn branch) assets/dyn/arts/charportraits/
+//                                         assets/dyn/arts/characters/<id>/  (full-body art)
 //                                         assets/dyn/arts/profession_large_hub/
 //                                         assets/dyn/arts/rarity_hub/
 //                                         assets/dyn/arts/[pack]cmgachapool/rgba/
@@ -11,7 +12,7 @@
 import type { Profession, Tier } from "../types.ts";
 import { parseCharacterTable } from "./character-table.ts";
 import { fetchCached } from "./fetch-cache.ts";
-import { classIconFile, PANEL_FILES, pickPortraitFile, starsFile } from "./images.ts";
+import { type ArtChoice, classIconFile, PANEL_FILES, pickArtFile, pickPortraitFile, starsFile } from "./images.ts";
 import type { DataProvider } from "./provider.ts";
 
 const CHARACTER_TABLE_URL =
@@ -23,6 +24,7 @@ const EN_CHARACTER_TABLE_URL =
 const ASSETS_REPO = "ArknightsAssets/ArknightsAssets2";
 const ASSETS_BRANCH = "cn";
 const PORTRAIT_DIR = "assets/dyn/arts/charportraits";
+const ART_DIR = "assets/dyn/arts/characters";
 const ICON_DIR = "assets/dyn/arts/profession_large_hub";
 const STARS_DIR = "assets/dyn/arts/rarity_hub";
 const RESULT_DIR = "assets/dyn/ui/recruit/gacha_result";
@@ -35,7 +37,10 @@ const rawUrl = (dir: string, file: string) =>
 /** One request lists a whole folder (up to 100k entries, unlike the 1000-entry contents API). */
 const portraitListingUrl = `https://api.github.com/repos/${ASSETS_REPO}/git/trees/${ASSETS_BRANCH}:${PORTRAIT_DIR}`;
 
-/** The character table and portrait listing are re-downloaded after this long. Images never change, so they never expire. */
+/** One request lists an operator's art folder. */
+const artListingUrl = (id: string) => `https://api.github.com/repos/${ASSETS_REPO}/git/trees/${ASSETS_BRANCH}:${ART_DIR}/${id}`;
+
+/** The character table and listings are re-downloaded after this long. Images never change, so they never expire. */
 const TABLE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** After the English names fail to load, don't try again for this long, so an offline run isn't slowed on every call. */
@@ -103,6 +108,22 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
     return new Set(listing.tree.map((entry) => entry.path));
   });
 
+  /** File names in one operator's art folder. Looked up on first use, then shared like the portrait listing. */
+  const artFileLoaders = new Map<string, () => Promise<Set<string>>>();
+  const loadArtFiles = (id: string) => {
+    let load = artFileLoaders.get(id);
+    if (!load) {
+      load = memoFor(TABLE_MAX_AGE_MS, async () => {
+        const bytes = await fetchCached(artListingUrl(id), `${cacheDir}/art/${id}/listing.json`, tableOptions);
+        const listing = JSON.parse(new TextDecoder().decode(bytes)) as { tree: Array<{ path: string }>; truncated?: boolean };
+        if (listing.truncated) throw new Error(`GitHub returned a truncated art listing for ${id}`);
+        return new Set(listing.tree.map((entry) => entry.path));
+      });
+      artFileLoaders.set(id, load);
+    }
+    return load();
+  };
+
   return {
     async getOperators() {
       const [operators, names] = await Promise.all([loadOperators(), loadEnglishNamesOrNone()]);
@@ -111,6 +132,11 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
     async getPortrait(id) {
       const file = pickPortraitFile(id, await loadPortraitFiles());
       return fetchCached(rawUrl(PORTRAIT_DIR, file), `${cacheDir}/portraits/${file}`);
+    },
+    async getFullArt(id, want: ArtChoice) {
+      const { file, elite, size } = pickArtFile(id, await loadArtFiles(id), want);
+      const image = await fetchCached(rawUrl(`${ART_DIR}/${id}`, file), `${cacheDir}/art/${id}/${file}`);
+      return { image, elite, size };
     },
     getClassIcon(profession: Profession) {
       const file = classIconFile(profession);

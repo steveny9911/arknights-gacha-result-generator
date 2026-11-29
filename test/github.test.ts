@@ -67,3 +67,16 @@ test("a truncated portrait listing is an error", async () => {
 test("tiers without a panel image return undefined without a request", async () => {
   expect(await createGithubProvider({ cacheDir: dir }).getPanelImage(6)).toBeUndefined();
 });
+
+test("getFullArt picks the file from the cached listing and reports the elite and size it found", async () => {
+  await seed("art/char_001_test/listing.json", { tree: [{ path: "char_001_test_1.png" }, { path: "char_001_test_2.png" }] });
+  await seed("art/char_001_test/char_001_test_2.png", "art2");
+  const art = await createGithubProvider({ cacheDir: dir }).getFullArt("char_001_test", { elite: 2, size: "half" });
+  expect(new TextDecoder().decode(art.image)).toBe("art2");
+  expect([art.elite, art.size]).toEqual([2, "full"]);
+});
+
+test("a truncated art listing is an error", async () => {
+  await seed("art/char_001_test/listing.json", { tree: [], truncated: true });
+  await expect(createGithubProvider({ cacheDir: dir }).getFullArt("char_001_test", { elite: 2, size: "full" })).rejects.toThrow("truncated");
+});
