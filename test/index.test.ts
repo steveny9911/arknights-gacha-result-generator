@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import sharp from "sharp";
-import { generateTenPullImage, getOperatorArt, getOperatorArtUrl, seededRng, type ArtChoice, type DataProvider, type Operator, type Tier } from "../src/index.ts";
+import { generateTenPullImage, getOperatorArt, getOperatorArtUrl, getOperatorVoice, seededRng, type ArtChoice, type DataProvider, type Operator, type Tier, type VoiceLine } from "../src/index.ts";
 
 const png = async (w: number, h: number) =>
   new Uint8Array(
@@ -15,13 +15,17 @@ const operators: Record<string, Operator> = Object.fromEntries(
   ]),
 );
 
+const voiceLine = (id: string, lang: VoiceLine["lang"]): VoiceLine => ({
+  id: "CN_011", place: "GACHA", title: "Onboard", text: `hello from ${id}`, lang, textLang: "en", url: `https://example.test/${id}.mp3`,
+});
+
 /** A provider that never touches the network. */
 const fakeProvider: DataProvider = {
   getOperators: async () => operators,
   getPortrait: () => png(180, 360),
   getFullArt: async (_id, want) => ({ image: await png(64, 64), url: "https://example.test/art.png", ...want }),
   getFullArtUrl: async (_id, want) => ({ url: "https://example.test/link.png", ...want }),
-  getVoiceLines: async () => [],
+  getVoiceLines: async (id, want) => [voiceLine(id, want.lang)],
   getClassIcon: () => png(108, 109),
   getStars: () => png(100, 30),
   getPanelImage: async () => undefined,
@@ -112,5 +116,38 @@ describe("getOperatorArtUrl", () => {
 
   test("an unknown id is an error", async () => {
     await expect(getOperatorArtUrl("ghost", { provider: fakeProvider })).rejects.toThrow("Unknown operator id: ghost");
+  });
+});
+
+describe("getOperatorVoice", () => {
+  test("returns one result per id, in order, with duplicates kept", async () => {
+    const results = await getOperatorVoice(["char_6", "char_3", "char_6"], { provider: fakeProvider });
+    expect(results.map((r) => r.operator.id)).toEqual(["char_6", "char_3", "char_6"]);
+    expect(results.map((r) => r.lines[0]!.url)).toEqual(["https://example.test/char_6.mp3", "https://example.test/char_3.mp3", "https://example.test/char_6.mp3"]);
+  });
+
+  test("defaults to Japanese, English text and the GACHA place, and passes the options on", async () => {
+    const asked: unknown[] = [];
+    const provider = { ...fakeProvider, getVoiceLines: async (_id: string, want: unknown) => (asked.push(want), [] as VoiceLine[]) };
+    await getOperatorVoice(["char_6"], { provider });
+    await getOperatorVoice(["char_6"], { provider, lang: "en", textLang: "cn", place: ["GACHA"] });
+    expect(asked).toEqual([
+      { lang: "jp", textLang: "en", place: ["GACHA"] },
+      { lang: "en", textLang: "cn", place: ["GACHA"] },
+    ]);
+  });
+
+  test("an operator with no line gets an empty list and keeps its place in the results", async () => {
+    const provider = { ...fakeProvider, getVoiceLines: async (id: string) => (id === "char_5" ? [] : [voiceLine(id, "jp")]) };
+    const results = await getOperatorVoice(["char_6", "char_5", "char_3"], { provider });
+    expect(results.map((r) => r.lines.length)).toEqual([1, 0, 1]);
+  });
+
+  test("no ids gives an empty list", async () => {
+    expect(await getOperatorVoice([], { provider: fakeProvider })).toEqual([]);
+  });
+
+  test("an unknown id is an error", async () => {
+    await expect(getOperatorVoice(["char_6", "ghost"], { provider: fakeProvider })).rejects.toThrow("Unknown operator id: ghost");
   });
 });

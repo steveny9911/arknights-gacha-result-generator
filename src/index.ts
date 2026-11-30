@@ -1,5 +1,5 @@
 // Public API. This is the entry point other Bun projects import.
-// Stable surface: generateTenPullImage, getOperatorArt, getOperatorArtUrl and their types, seededRng, and the DataProvider interface.
+// Stable surface: generateTenPullImage, getOperatorArt, getOperatorArtUrl, getOperatorVoice and their types, seededRng, and the DataProvider interface.
 // The rest (tenPull, buildBanner, createGithubProvider) is exported for building your own provider or banner.
 //   import { generateTenPullImage } from "arknights-gacha-result-generator";
 import sharp from "sharp";
@@ -8,6 +8,7 @@ import { buildBanner } from "./data/pool.ts";
 import { createGithubProvider } from "./data/github.ts";
 import type { ArtElite, ArtSize } from "./data/images.ts";
 import type { DataProvider } from "./data/provider.ts";
+import type { VoiceLang, VoiceLine, VoicePlace, VoiceTextLang } from "./data/voice.ts";
 import { renderMontage } from "./render/montage.ts";
 import type { Banner, Operator, Rng, Tier } from "./types.ts";
 
@@ -131,10 +132,48 @@ export async function getOperatorArtUrl(id: string, opts: GetOperatorArtUrlOptio
   return { url: art.url, operator, elite: art.elite, size: art.size };
 }
 
+export interface GetOperatorVoiceOptions {
+  /** Voice language: "jp", "cn" (Mandarin), "en" or "kr". Default "jp". An operator with no audio in it gets another language; each line says which. */
+  lang?: VoiceLang;
+  /** Language of `title` and `text`: "en" or "cn". Default "en"; lines with no English text come back in Chinese. */
+  textLang?: VoiceTextLang;
+  /** When the game plays the line, one or several. Default "GACHA", the line said when the operator is pulled. */
+  place?: VoicePlace | VoicePlace[];
+  /** Where the default provider caches downloads. Default `./cache`. Ignored when `provider` is set. */
+  cacheDir?: string;
+  /** Defaults to the GitHub-backed, disk-cached provider. */
+  provider?: DataProvider;
+}
+
+export interface OperatorVoice {
+  operator: Operator;
+  /** Lines with links to their mp3s. Empty if the operator has no line for the place. */
+  lines: VoiceLine[];
+}
+
+/**
+ * Voice lines of operators, with links to the mp3s: nothing is downloaded. One result per id, in the order given
+ * (an id given twice is returned twice). Only lines available from the start are returned, not ones that need trust or a promotion.
+ * @throws {Error} On an unknown operator id.
+ */
+export async function getOperatorVoice(ids: string[], opts: GetOperatorVoiceOptions = {}): Promise<OperatorVoice[]> {
+  const provider = opts.provider ?? defaultProvider(opts.cacheDir);
+  const operators = await provider.getOperators();
+  const want = { lang: opts.lang ?? "jp", textLang: opts.textLang ?? "en", place: [opts.place ?? "GACHA"].flat() };
+  return Promise.all(
+    ids.map(async (id) => {
+      const operator = operators[id];
+      if (!operator) throw new Error(`Unknown operator id: ${id}`);
+      return { operator, lines: await provider.getVoiceLines(id, want) };
+    }),
+  );
+}
+
 export { tenPull } from "./gacha/gacha.ts";
 export { seededRng } from "./gacha/seeded-rng.ts";
 export { buildBanner } from "./data/pool.ts";
 export { createGithubProvider, type GithubProviderOptions } from "./data/github.ts";
 export type { DataProvider } from "./data/provider.ts";
 export type { ArtChoice, ArtElite, ArtSize } from "./data/images.ts";
+export type { VoiceLang, VoiceLine, VoicePlace, VoiceTextLang } from "./data/voice.ts";
 export type { Banner, Operator, Profession, Rng, TenPullResult, Tier } from "./types.ts";
