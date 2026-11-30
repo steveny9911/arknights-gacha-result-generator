@@ -116,6 +116,12 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
   const loadArtFiles = async (id: string) =>
     fileNames(await fetchCached(artListingUrl(id), `${cacheDir}/art/${id}/listing.json`, tableOptions), `art listing for ${id}`);
 
+  /** Chooses the art file for `want` and its download link. */
+  const pickArt = async (id: string, want: ArtChoice) => {
+    const art = pickArtFile(id, await loadArtFiles(id), want);
+    return { ...art, url: rawUrl(`${ART_DIR}/${id}`, art.file) };
+  };
+
   return {
     async getOperators() {
       const [operators, names] = await Promise.all([loadOperators(), loadEnglishNamesOrNone()]);
@@ -126,9 +132,13 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
       return fetchCached(rawUrl(PORTRAIT_DIR, file), `${cacheDir}/portraits/${file}`);
     },
     async getFullArt(id, want: ArtChoice) {
-      const { file, elite, size } = pickArtFile(id, await loadArtFiles(id), want);
-      const image = await fetchCached(rawUrl(`${ART_DIR}/${id}`, file), `${cacheDir}/art/${id}/${file}`);
-      return { image, elite, size };
+      const { file, url, elite, size } = await pickArt(id, want);
+      const image = await fetchCached(url, `${cacheDir}/art/${id}/${file}`);
+      return { image, url, elite, size };
+    },
+    async getFullArtUrl(id, want: ArtChoice) {
+      const { url, elite, size } = await pickArt(id, want);
+      return { url, elite, size };
     },
     getClassIcon(profession: Profession) {
       const file = classIconFile(profession);

@@ -12,7 +12,9 @@ export interface DataProvider {
   /** Portrait image bytes (PNG) for an operator id. */
   getPortrait(operatorId: string): Promise<Uint8Array>;
   /** Full-body art (PNG) for an operator. Falls back to the elite and size it has; the result says which. */
-  getFullArt(operatorId: string, want: ArtChoice): Promise<ArtChoice & { image: Uint8Array }>;
+  getFullArt(operatorId: string, want: ArtChoice): Promise<ArtChoice & { image: Uint8Array; url: string }>;
+  /** Link to the same art as `getFullArt`, without downloading it. */
+  getFullArtUrl(operatorId: string, want: ArtChoice): Promise<ArtChoice & { url: string }>;
   /** Class icon image bytes (PNG) for a profession: black glyph on a white tile. */
   getClassIcon(profession: Profession): Promise<Uint8Array>;
   /** Row of white stars (PNG, transparent) for a tier. */
