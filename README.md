@@ -33,17 +33,23 @@ Full-body art of one operator (transparent background, 2072x2232 at elite 2):
 
 ```ts
 import { getOperatorArt } from "arknights-gacha-result-generator";
-const { image, operator, elite, size } = await getOperatorArt("char_002_amiya", { elite: 2, size: "half", format: "webp" });
+const { image, url, operator, elite, size } = await getOperatorArt("char_002_amiya", { elite: 2, size: "half", format: "webp" });
 await Bun.write("amiya.webp", image);
 ```
 
 Options, all optional: `elite` (`2` is the default; `1` is the normal art), `size` (`"full"` default, or `"half"`, a smaller copy), `format` (`"png"` is the original
 file, 0.6 to 5 MB; `"webp"` is lossy at quality 95 and about 4x smaller), `cacheDir`, `provider`. Operators without elite 2 art get elite 1, and art without a half-size copy
 comes back full size (the elite is kept before the size); `elite` and `size` in the result say which you got. An unknown id throws.
-The cache keeps the original PNG, so caching every operator takes about 1 GB.
+The cache keeps the original PNG, so caching every operator takes about 1 GB. `url` is the GitHub link to that PNG.
+
+To get only the link, without downloading the art, use `getOperatorArtUrl` (same options, except `format`; the link is always the original PNG):
+
+```ts
+const { url, operator, elite, size } = await getOperatorArtUrl("char_002_amiya", { elite: 2 });
+```
 
 Things to know when calling it from another project:
-- A custom `DataProvider` must return `nameEn` on every operator, and must implement `getFullArt`.
+- A custom `DataProvider` must return `nameEn` on every operator, and must implement `getFullArt` (which returns `url` too) and `getFullArtUrl`.
 - **Set `cacheDir` to an absolute path.** The default `./cache` is relative to wherever your process runs, so a different working directory
   means a new cache and a full re-download. The first pull downloads what it needs from GitHub; after that it is served from disk.
   The operator table and portrait listing refresh after 7 days (the old copy is used if GitHub can't be reached). Images are kept forever.
