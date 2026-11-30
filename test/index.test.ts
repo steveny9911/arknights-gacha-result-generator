@@ -21,6 +21,7 @@ const fakeProvider: DataProvider = {
   getPortrait: () => png(180, 360),
   getFullArt: async (_id, want) => ({ image: await png(64, 64), url: "https://example.test/art.png", ...want }),
   getFullArtUrl: async (_id, want) => ({ url: "https://example.test/link.png", ...want }),
+  getVoiceLines: async () => [],
   getClassIcon: () => png(108, 109),
   getStars: () => png(100, 30),
   getPanelImage: async () => undefined,
