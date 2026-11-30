@@ -13,6 +13,7 @@ Work top to bottom. Each slice has a clear "done" check and only depends on earl
 | 7 | Packaging | Skipped: the only consumer is `~/weabot` via a local `file:` dependency, and it always runs online. To publish later: add `files`, drop `"private": true`, decide between TS source and a build with `.d.ts` |
 | 8 | Operator full-body art | Done: `getOperatorArt`, checked against live GitHub |
 | 9 | Art link | Done: `getOperatorArtUrl` and `url` on `getOperatorArt`, checked against live GitHub |
+| 10 | Voice lines | Done: `getOperatorVoice` and the `voiceLines` option on the ten-pull, checked against live GitHub |
 
 `bun test`, `bun run typecheck` and `bun run cli -- --seed 52` are the quick health checks.
 
@@ -125,6 +126,19 @@ and the result reports what was found; the elite is matched before the size. The
 art listing). `getOperatorArt` also returns `url`. The link is the raw GitHub file, always the original PNG, so `format` does not apply.
 `DataProvider.getFullArtUrl` is required, and `getFullArt` returns `url` as well.
 
+## Slice 10: voice lines (`getOperatorVoice`)
+`getOperatorVoice(ids, { lang, textLang, place, cacheDir, provider })` returns one `{ operator, lines }` per id, in order, with links to the mp3s
+(nothing is downloaded). `generateTenPullImage({ voiceLines: true })` adds the same for the 6-star pulls.
+- Text: `charword_table.json` (zh from Kengxxiao/ArknightsGameData, en from ArknightsAssets/ArknightsGamedata). The zh table has every line;
+  English text is used where it has the same line. Each is cached as the rows we keep (`voice_lines_<lang>.json`), refreshed after 7 days.
+- Audio: `ArknightsAssets2`, `voice` branch, `assets/dyn/audio/sound_beta_2/<folder>/<id>/<line>.mp3` (lowercase file name). Folders:
+  `voice` is Japanese, `voice_cn` Mandarin, `voice_en`, `voice_kr`. Each operator's folder is listed once and cached; a missing folder is cached as empty.
+- Only `GACHA` lines with `unlockType` DIRECT are kept (`VOICE_PLACES` in `voice.ts`); add a place there to support it. Every pullable
+  operator has exactly one GACHA line (`CN_011`, keyed by the operator id) and a Japanese mp3.
+- Fallbacks, reported on each line: voice language (wanted, then jp, cn, en, kr) and text (English, else Chinese). Mandarin audio is missing for
+  15 pullable operators, English and Korean for 27, English text for 13.
+- `DataProvider.getVoiceLines` is required, so custom providers must add it.
+
 ## Known issues and ideas for later
 
 ### Visual differences from the game (slice 4)
@@ -145,6 +159,13 @@ Ordered roughly by how visible they are.
 9. **Floor reflection strength** is a judgment call (see above). It is one table in `background.ts` (`PROFILE`).
 10. **Only the left padding of the screenshot was sampled** for the background; the right padding differs (for example 64,58,65 vs
     8,8,8 at y=300) because of scene lighting we don't model.
+
+### Voice lines
+- Only the GACHA place. The table has about 40 more (battle, base, events); trust- and elite-locked lines (`FAVOR`, `AWAKE`) are filtered out.
+- `lang`, `textLang` and `place` are not checked: a typo in `place` returns no lines.
+- A custom `DataProvider` must now implement `getVoiceLines`.
+- The first call downloads both tables (11 and 13 MB), even with `textLang: "cn"`.
+- The Japanese folder is `voice` by the Ark-Voice README; it was not confirmed by listening.
 
 ### Data and algorithm
 - Limited-banner operators are in the pool (their `itemObtainApproach` is also headhunting), so they can appear in a normal pull.
