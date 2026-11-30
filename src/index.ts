@@ -23,7 +23,7 @@ export interface GenerateOptions {
   rng?: Rng;
   /** Output format. Default "png". */
   format?: "png" | "webp";
-  /** Also return the ten pulls' 6-star operators' voice lines (Japanese audio, English text, GACHA). Default false. */
+  /** Also return voice lines for each 6-star pull (Japanese audio, English text, GACHA). Default false. If looking them up fails, the whole call fails. */
   voiceLines?: boolean;
   /** Where the default provider caches downloads. Default `./cache`. Ignored when `provider` is set. */
   cacheDir?: string;
@@ -139,7 +139,7 @@ export async function getOperatorArtUrl(id: string, opts: GetOperatorArtUrlOptio
 }
 
 export interface GetOperatorVoiceOptions {
-  /** Voice language: "jp", "cn" (Mandarin), "en" or "kr". Default "jp". An operator with no audio in it gets another language; each line says which. */
+  /** Voice language: "jp", "cn" (Mandarin), "en" or "kr". Default "jp". A line with no audio in it falls back to another language; each line says which. */
   lang?: VoiceLang;
   /** Language of `title` and `text`: "en" or "cn". Default "en"; lines with no English text come back in Chinese. */
   textLang?: VoiceTextLang;
@@ -181,5 +181,5 @@ export { buildBanner } from "./data/pool.ts";
 export { createGithubProvider, type GithubProviderOptions } from "./data/github.ts";
 export type { DataProvider } from "./data/provider.ts";
 export type { ArtChoice, ArtElite, ArtSize } from "./data/images.ts";
-export type { VoiceLang, VoiceLine, VoicePlace, VoiceTextLang } from "./data/voice.ts";
+export type { VoiceLang, VoiceLine, VoicePlace, VoiceTextLang, VoiceWant } from "./data/voice.ts";
 export type { Banner, Operator, Profession, Rng, TenPullResult, Tier } from "./types.ts";

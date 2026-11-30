@@ -29,6 +29,7 @@ Bad `startPity` or seeds throw a `RangeError`.
 Returns `{ image, pulls, finalPity }`: the image bytes, the ten operators in pull order (`name`, `nameEn`, `rarity`, `profession`, `id`; `name` is Chinese,
 `nameEn` is English: the English client's name, else the zh_CN `appellation`, else `name`), and the pity after the last pull (pass it as the next `startPity`).
 With `voiceLines: true` the result also has `voiceLines`: one entry per 6★ pull, in pull order, as `getOperatorVoice` returns (below). It is left out otherwise.
+If looking the lines up fails (GitHub down or rate limited), the whole call fails.
 
 Full-body art of one operator (transparent background, 2072x2232 at elite 2):
 
@@ -60,8 +61,8 @@ const results = await getOperatorVoice(["char_002_amiya", "char_003_kalts"], { l
 Options, all optional: `lang` (voice: `"jp"` default, `"cn"` Mandarin, `"en"`, `"kr"`), `textLang` (`"en"` default, or `"cn"`), `place` (when the game plays the line, one or a list;
 `"GACHA"` is the default and the only one so far: the line said when the operator is pulled), `cacheDir`, `provider`.
 You get one result per id, in the order given (an id given twice comes back twice); an operator with no line gets `lines: []`. An unknown id throws.
-Only lines available from the start are returned, not ones that need trust or a promotion. `lang` and `textLang` on each line say what you got: an operator
-with no audio in your language gets another one (jp, cn, en, kr, in that order), and a line with no English text comes back in Chinese.
+Only lines available from the start are returned, not ones that need trust or a promotion. `lang` and `textLang` on each line say what you got: a line
+with no audio in your language gets another one (the wanted language first, then jp, cn, en, kr), and a line with no English text comes back in Chinese.
 The first call downloads two tables (about 24 MB) and caches the small part we use; after that only each operator's folder listing is fetched.
 
 Things to know when calling it from another project:
