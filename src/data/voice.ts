@@ -11,7 +11,7 @@ export type VoiceTextLang = "en" | "cn";
 export const VOICE_PLACES = ["GACHA"] as const;
 export type VoicePlace = (typeof VOICE_PLACES)[number];
 
-/** What was asked for. */
+/** What to look up, with the defaults applied. */
 export interface VoiceWant {
   lang: VoiceLang;
   textLang: VoiceTextLang;
@@ -39,23 +39,29 @@ export interface VoiceRow {
   place: VoicePlace;
   title: string;
   text: string;
+  /** The game's `unlockType`: `DIRECT` is available from the start; others need trust or a promotion. */
+  unlock: string;
 }
+
+/** Cache file name, so adding a place gives a new file instead of a stale one. */
+export const voiceTableFile = (textLang: VoiceTextLang) => `voice_lines_${VOICE_PLACES.join("-")}_${textLang}.json`;
 
 const isVoicePlace = (place: unknown): place is VoicePlace => (VOICE_PLACES as readonly unknown[]).includes(place);
 
 /**
- * Keeps the rows of `charword_table.json` that are in `VOICE_PLACES` and unlocked from the start
- * (`unlockType` DIRECT, so nothing that needs trust or an elite promotion).
+ * Keeps the rows of `charword_table.json` that are in `VOICE_PLACES`, whatever their `unlockType`.
+ * Entries that aren't objects or lack a text field are skipped.
  * @throws {Error} If the table has no `charWords`.
  */
 export function parseVoiceTable(table: unknown): VoiceRow[] {
   const words = (table as { charWords?: Record<string, Record<string, unknown>> } | null)?.charWords;
   if (!words || typeof words !== "object") throw new Error("Voice table has no charWords");
-  return Object.values(words).flatMap((w) =>
-    isVoicePlace(w.placeType) && w.unlockType === "DIRECT"
-      ? [{ wordKey: String(w.wordKey), voiceId: String(w.voiceId), place: w.placeType, title: String(w.voiceTitle), text: String(w.voiceText) }]
-      : [],
-  );
+  return Object.values(words).flatMap((w): VoiceRow[] => {
+    if (!w || typeof w !== "object" || !isVoicePlace(w.placeType)) return [];
+    const { wordKey, voiceId, voiceTitle, voiceText, unlockType } = w;
+    if (![wordKey, voiceId, voiceTitle, voiceText, unlockType].every((v) => typeof v === "string")) return [];
+    return [{ wordKey, voiceId, place: w.placeType, title: voiceTitle, text: voiceText, unlock: unlockType } as VoiceRow];
+  });
 }
 
 /** The audio file for a line: `CN_011` -> `cn_011.mp3`. */

@@ -16,7 +16,7 @@ import { parseCharacterTable } from "./character-table.ts";
 import { fetchCached } from "./fetch-cache.ts";
 import { type ArtChoice, classIconFile, PANEL_FILES, pickArtFile, pickPortraitFile, starsFile } from "./images.ts";
 import type { DataProvider } from "./provider.ts";
-import { parseVoiceTable, type VoiceLang, type VoiceLine, type VoiceRow, type VoiceTextLang, type VoiceWant, voiceFile, voiceLangOrder } from "./voice.ts";
+import { parseVoiceTable, type VoiceLang, type VoiceLine, type VoiceRow, type VoiceTextLang, type VoiceWant, voiceFile, voiceLangOrder, voiceTableFile } from "./voice.ts";
 
 const CHARACTER_TABLE_URL =
   "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/character_table.json";
@@ -59,8 +59,8 @@ const voiceListingUrl = (lang: VoiceLang, id: string) =>
 /** The character table and listings are re-downloaded after this long. Images never change, so they never expire. */
 const TABLE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** After the English names fail to load, don't try again for this long, so an offline run isn't slowed on every call. */
-const ENGLISH_NAMES_RETRY_MS = 60 * 1000;
+/** After an optional English download fails, don't try again for this long, so an offline run isn't slowed on every call. */
+const ENGLISH_RETRY_MS = 60 * 1000;
 
 /** Run `make` once and share the result for `ttlMs`. A failure isn't remembered, so the next call retries. */
 function memoFor<T>(ttlMs: number, make: () => Promise<T>): () => Promise<T> {
@@ -75,6 +75,20 @@ function memoFor<T>(ttlMs: number, make: () => Promise<T>): () => Promise<T> {
       });
     }
     return value;
+  };
+}
+
+/** Wraps an optional load: if it fails, give `none` and don't try again until the retry delay has passed. */
+function optionalFor<T>(load: () => Promise<T>, none: T): () => Promise<T> {
+  let retryAt = 0;
+  return async () => {
+    if (Date.now() < retryAt) return none;
+    try {
+      return await load();
+    } catch {
+      retryAt = Date.now() + ENGLISH_RETRY_MS;
+      return none;
+    }
   };
 }
 
@@ -113,16 +127,7 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
   });
 
   /** English names are optional: if they can't be loaded, `nameEn` stays the zh_CN `appellation` until the retry delay passes. */
-  let retryNamesAt = 0;
-  const loadEnglishNamesOrNone = async (): Promise<Record<string, string>> => {
-    if (Date.now() < retryNamesAt) return {};
-    try {
-      return await loadEnglishNames();
-    } catch {
-      retryNamesAt = Date.now() + ENGLISH_NAMES_RETRY_MS;
-      return {};
-    }
-  };
+  const loadEnglishNamesOrNone = optionalFor(loadEnglishNames, {} as Record<string, string>);
 
   const loadPortraitFiles = memoFor(TABLE_MAX_AGE_MS, async () =>
     fileNames(await fetchCached(portraitListingUrl, `${cacheDir}/charportraits.json`, tableOptions), "portrait listing"),
@@ -133,16 +138,17 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
     fileNames(await fetchCached(artListingUrl(id), `${cacheDir}/art/${id}/listing.json`, tableOptions), `art listing for ${id}`);
 
   /** Voice table rows for one text language. The 11 to 13 MB table is cached as just the rows we keep. */
-  const loadVoiceTable = memoFor(TABLE_MAX_AGE_MS, async () => {
-    const load = async (textLang: VoiceTextLang) => {
-      const bytes = await fetchCached(VOICE_TABLE_URLS[textLang], `${cacheDir}/voice_lines_${textLang}.json`, {
+  const loadVoiceRows = (textLang: VoiceTextLang) =>
+    memoFor(TABLE_MAX_AGE_MS, async () => {
+      const bytes = await fetchCached(VOICE_TABLE_URLS[textLang], `${cacheDir}/${voiceTableFile(textLang)}`, {
         ...tableOptions,
         transform: (body) => new TextEncoder().encode(JSON.stringify(parseVoiceTable(JSON.parse(new TextDecoder().decode(body))))),
       });
       return JSON.parse(new TextDecoder().decode(bytes)) as VoiceRow[];
-    };
-    return { cn: await load("cn"), en: await load("en").catch((): VoiceRow[] => []) };
-  });
+    });
+  const loadChineseVoiceRows = loadVoiceRows("cn");
+  /** English text is optional, like the English names: without it the lines come back in Chinese. */
+  const loadEnglishVoiceRowsOrNone = optionalFor(loadVoiceRows("en"), [] as VoiceRow[]);
 
   /** File names in one operator's voice folder. A missing folder (the operator has no audio in that language) is an empty set. */
   const loadVoiceFiles = async (lang: VoiceLang, id: string) => {
@@ -190,15 +196,15 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
       return { url, elite, size };
     },
     async getVoiceLines(id, want: VoiceWant) {
-      const table = await loadVoiceTable();
+      const [chinese, englishRows] = await Promise.all([loadChineseVoiceRows(), want.textLang === "en" ? loadEnglishVoiceRowsOrNone() : []]);
       // The Chinese table has every line; English text is used where it has the same line.
-      const english = new Map(table.en.map((row) => [`${row.wordKey}/${row.voiceId}`, row]));
+      const english = new Map(englishRows.map((row) => [`${row.wordKey}/${row.voiceId}`, row]));
       const lines: VoiceLine[] = [];
-      for (const row of table.cn) {
-        if (row.wordKey !== id || !want.place.includes(row.place)) continue;
+      for (const row of chinese) {
+        if (row.wordKey !== id || !want.place.includes(row.place) || row.unlock !== "DIRECT") continue;
         const voice = await findVoice(want.lang, id, voiceFile(row.voiceId));
         if (!voice) continue;
-        const text = want.textLang === "en" ? english.get(`${row.wordKey}/${row.voiceId}`) : undefined;
+        const text = english.get(`${row.wordKey}/${row.voiceId}`);
         const { title, text: words } = text ?? row;
         lines.push({ id: row.voiceId, place: row.place, title, text: words, textLang: text ? "en" : "cn", ...voice });
       }

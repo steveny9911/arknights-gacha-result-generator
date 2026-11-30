@@ -130,10 +130,12 @@ art listing). `getOperatorArt` also returns `url`. The link is the raw GitHub fi
 `getOperatorVoice(ids, { lang, textLang, place, cacheDir, provider })` returns one `{ operator, lines }` per id, in order, with links to the mp3s
 (nothing is downloaded). `generateTenPullImage({ voiceLines: true })` adds the same for the 6-star pulls.
 - Text: `charword_table.json` (zh from Kengxxiao/ArknightsGameData, en from ArknightsAssets/ArknightsGamedata). The zh table has every line;
-  English text is used where it has the same line. Each is cached as the rows we keep (`voice_lines_<lang>.json`), refreshed after 7 days.
+  English text is used where it has the same line. Each is cached as the rows for `VOICE_PLACES`, with their `unlockType` (`voice_lines_<places>_<lang>.json`, so adding a
+  place makes a new file), refreshed after 7 days. `getVoiceLines` keeps the `DIRECT` ones. English text is optional: if its table can't be read, lines come back in
+  Chinese, and it is retried after a minute.
 - Audio: `ArknightsAssets2`, `voice` branch, `assets/dyn/audio/sound_beta_2/<folder>/<id>/<line>.mp3` (lowercase file name). Folders:
   `voice` is Japanese, `voice_cn` Mandarin, `voice_en`, `voice_kr`. Each operator's folder is listed once and cached; a missing folder is cached as empty.
-- Only `GACHA` lines with `unlockType` DIRECT are kept (`VOICE_PLACES` in `voice.ts`); add a place there to support it. Every pullable
+- Only `GACHA` lines (`VOICE_PLACES` in `voice.ts`; add a place there to support it) with `unlockType` DIRECT are returned. Every pullable
   operator has exactly one GACHA line (`CN_011`, keyed by the operator id) and a Japanese mp3.
 - Fallbacks, reported on each line: voice language (wanted, then jp, cn, en, kr) and text (English, else Chinese). Mandarin audio is missing for
   15 pullable operators, English and Korean for 27, English text for 13.
@@ -161,6 +163,7 @@ Ordered roughly by how visible they are.
     8,8,8 at y=300) because of scene lighting we don't model.
 
 ### Voice lines
+- A failed voice lookup fails the whole `generateTenPullImage` call, after the image is rendered.
 - Only the GACHA place. The table has about 40 more (battle, base, events); trust- and elite-locked lines (`FAVOR`, `AWAKE`) are filtered out.
 - `lang`, `textLang` and `place` are not checked: a typo in `place` returns no lines.
 - A custom `DataProvider` must now implement `getVoiceLines`.

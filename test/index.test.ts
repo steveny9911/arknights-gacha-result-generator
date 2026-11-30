@@ -60,6 +60,17 @@ describe("generateTenPullImage", () => {
     expect(sixStars.length).toBeGreaterThan(0);
     expect(voiceLines!.map((v) => v.operator.id)).toEqual(sixStars.map((op) => op.id));
     expect(voiceLines![0]!.lines).toHaveLength(1);
+    expect([voiceLines![0]!.lines[0]!.lang, voiceLines![0]!.lines[0]!.textLang]).toEqual(["jp", "en"]); // the defaults
+  });
+
+  test("voiceLines covers only the 6-stars, in pull order, a repeated 6-star once per pull", async () => {
+    const provider = { ...fakeProvider, getOperators: async () => ({ ...operators, char_6b: { ...operators.char_6!, id: "char_6b" } }) };
+    const banner = { pool: { 3: ["char_3"], 4: ["char_4"], 5: ["char_5"], 6: ["char_6", "char_6b"] } };
+    const { pulls, voiceLines } = await generateTenPullImage({ provider, banner, rng: seededRng(52), startPity: 90, voiceLines: true });
+    // This seed pulls char_6, char_6b and char_6b again, and also a 5-star.
+    expect(pulls.map((op) => op.id).filter((id) => id.startsWith("char_6"))).toEqual(["char_6", "char_6b", "char_6b"]);
+    expect(pulls.some((op) => op.rarity === 5)).toBe(true);
+    expect(voiceLines!.map((v) => v.operator.id)).toEqual(["char_6", "char_6b", "char_6b"]);
   });
 
   test("voiceLines is an empty list when there is no 6-star", async () => {
