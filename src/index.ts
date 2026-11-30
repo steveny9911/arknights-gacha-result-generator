@@ -1,5 +1,5 @@
 // Public API. This is the entry point other Bun projects import.
-// Stable surface: generateTenPullImage, getOperatorArt and their types, seededRng, and the DataProvider interface.
+// Stable surface: generateTenPullImage, getOperatorArt, getOperatorArtUrl and their types, seededRng, and the DataProvider interface.
 // The rest (tenPull, buildBanner, createGithubProvider) is exported for building your own provider or banner.
 //   import { generateTenPullImage } from "arknights-gacha-result-generator";
 import sharp from "sharp";
@@ -95,21 +95,46 @@ export interface GetOperatorArtOptions {
 export interface OperatorArt {
   /** Full-body art with a transparent background, PNG or WebP bytes per `format`. */
   image: Uint8Array;
+  /** Link to the original PNG, whatever the `format`. */
+  url: string;
   operator: Operator;
   /** The art that was found, which can differ from the one asked for. */
   elite: ArtElite;
   size: ArtSize;
 }
 
-/** Full-body art of one operator, e.g. `getOperatorArt("char_002_amiya", { elite: 2, format: "webp" })`. */
-export async function getOperatorArt(id: string, opts: GetOperatorArtOptions = {}): Promise<OperatorArt> {
+export type GetOperatorArtUrlOptions = Omit<GetOperatorArtOptions, "format">;
+
+export interface OperatorArtUrl {
+  /** Link to the original PNG. Nothing is downloaded to get it. */
+  url: string;
+  operator: Operator;
+  /** The art that was found, which can differ from the one asked for. */
+  elite: ArtElite;
+  size: ArtSize;
+}
+
+/** Looks up the operator and fills in the defaults shared by the art functions. */
+async function artRequest(id: string, opts: GetOperatorArtUrlOptions) {
   const provider = opts.provider ?? defaultProvider(opts.cacheDir);
   const operator = (await provider.getOperators())[id];
   if (!operator) throw new Error(`Unknown operator id: ${id}`);
+  return { provider, operator, want: { elite: opts.elite ?? 2, size: opts.size ?? "full" } };
+}
 
-  const art = await provider.getFullArt(id, { elite: opts.elite ?? 2, size: opts.size ?? "full" });
+/** Full-body art of one operator, e.g. `getOperatorArt("char_002_amiya", { elite: 2, format: "webp" })`. */
+export async function getOperatorArt(id: string, opts: GetOperatorArtOptions = {}): Promise<OperatorArt> {
+  const { provider, operator, want } = await artRequest(id, opts);
+  const art = await provider.getFullArt(id, want);
   const image = opts.format === "webp" ? await sharp(art.image).webp({ quality: 95 }).toBuffer() : art.image;
-  return { image, operator, elite: art.elite, size: art.size };
+  return { image, url: art.url, operator, elite: art.elite, size: art.size };
+}
+
+/** Link to the full-body art of one operator, without downloading it, e.g. `getOperatorArtUrl("char_002_amiya")`. */
+export async function getOperatorArtUrl(id: string, opts: GetOperatorArtUrlOptions = {}): Promise<OperatorArtUrl> {
+  const { provider, operator, want } = await artRequest(id, opts);
+  const art = await provider.getFullArtUrl(id, want);
+  return { url: art.url, operator, elite: art.elite, size: art.size };
 }
 
 export { tenPull } from "./gacha/gacha.ts";
