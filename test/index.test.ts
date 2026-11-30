@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import sharp from "sharp";
-import { generateTenPullImage, getOperatorArt, seededRng, type ArtChoice, type DataProvider, type Operator, type Tier } from "../src/index.ts";
+import { generateTenPullImage, getOperatorArt, getOperatorArtUrl, seededRng, type ArtChoice, type DataProvider, type Operator, type Tier } from "../src/index.ts";
 
 const png = async (w: number, h: number) =>
   new Uint8Array(
@@ -79,10 +79,11 @@ describe("getOperatorArt", () => {
     const original = await png(64, 48);
     const asked: unknown[] = [];
     // Pretend the art only exists as elite 1, full size.
-    const provider = { ...fakeProvider, getFullArt: async (_id: string, want: ArtChoice) => (asked.push(want), { image: original, url: "", elite: 1 as const, size: "full" as const }) };
+    const provider = { ...fakeProvider, getFullArt: async (_id: string, want: ArtChoice) => (asked.push(want), { image: original, url: "https://example.test/art.png", elite: 1 as const, size: "full" as const }) };
     const art = await getOperatorArt("char_6", { provider, elite: 2, size: "half" });
     expect(asked).toEqual([{ elite: 2, size: "half" }]);
     expect(art.image).toBe(original);
+    expect(art.url).toBe("https://example.test/art.png");
     expect(art.operator).toEqual(operators.char_6!);
     expect([art.elite, art.size]).toEqual([1, "full"]);
   });
@@ -95,5 +96,19 @@ describe("getOperatorArt", () => {
 
   test("an unknown id is an error", async () => {
     await expect(getOperatorArt("ghost", { provider: fakeProvider })).rejects.toThrow("Unknown operator id: ghost");
+  });
+});
+
+describe("getOperatorArtUrl", () => {
+  test("returns the link and the operator, passes the options on and reports the art found", async () => {
+    const asked: unknown[] = [];
+    const provider = { ...fakeProvider, getFullArtUrl: async (_id: string, want: ArtChoice) => (asked.push(want), { url: "https://example.test/a_1.png", elite: 1 as const, size: "full" as const }) };
+    const art = await getOperatorArtUrl("char_6", { provider, elite: 2, size: "half" });
+    expect(asked).toEqual([{ elite: 2, size: "half" }]);
+    expect(art).toEqual({ url: "https://example.test/a_1.png", operator: operators.char_6!, elite: 1, size: "full" });
+  });
+
+  test("an unknown id is an error", async () => {
+    await expect(getOperatorArtUrl("ghost", { provider: fakeProvider })).rejects.toThrow("Unknown operator id: ghost");
   });
 });
