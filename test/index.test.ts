@@ -19,7 +19,8 @@ const operators: Record<string, Operator> = Object.fromEntries(
 const fakeProvider: DataProvider = {
   getOperators: async () => operators,
   getPortrait: () => png(180, 360),
-  getFullArt: async (_id, want) => ({ image: await png(64, 64), ...want }),
+  getFullArt: async (_id, want) => ({ image: await png(64, 64), url: "https://example.test/art.png", ...want }),
+  getFullArtUrl: async (_id, want) => ({ url: "https://example.test/art.png", ...want }),
   getClassIcon: () => png(108, 109),
   getStars: () => png(100, 30),
   getPanelImage: async () => undefined,
@@ -78,7 +79,7 @@ describe("getOperatorArt", () => {
     const original = await png(64, 48);
     const asked: unknown[] = [];
     // Pretend the art only exists as elite 1, full size.
-    const provider = { ...fakeProvider, getFullArt: async (_id: string, want: ArtChoice) => (asked.push(want), { image: original, elite: 1 as const, size: "full" as const }) };
+    const provider = { ...fakeProvider, getFullArt: async (_id: string, want: ArtChoice) => (asked.push(want), { image: original, url: "", elite: 1 as const, size: "full" as const }) };
     const art = await getOperatorArt("char_6", { provider, elite: 2, size: "half" });
     expect(asked).toEqual([{ elite: 2, size: "half" }]);
     expect(art.image).toBe(original);
