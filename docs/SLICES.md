@@ -12,6 +12,7 @@ Work top to bottom. Each slice has a clear "done" check and only depends on earl
 | 6 | Web page | Done; API verified with curl, page JS not tried in a browser |
 | 7 | Packaging | Skipped: the only consumer is `~/weabot` via a local `file:` dependency, and it always runs online. To publish later: add `files`, drop `"private": true`, decide between TS source and a build with `.d.ts` |
 | 8 | Operator full-body art | Done: `getOperatorArt`, checked against live GitHub |
+| 9 | Art link | Done: `getOperatorArtUrl` and `url` on `getOperatorArt`, checked against live GitHub |
 
 `bun test`, `bun run typecheck` and `bun run cli -- --seed 52` are the quick health checks.
 
@@ -118,6 +119,11 @@ Done: `bun run web` serves one page with pity and seed fields, a Pull button and
 `assets/dyn/arts/characters/<id>/<id>_{1,2}[b].png` (transparent; `b` is a half-size copy, but not every file has one). Elite and size fall back
 and the result reports what was found; the elite is matched before the size. The PNG is returned untouched (lossless re-encoding saves 1 to 4%);
 `format: "webp"` re-encodes at quality 95 (about 4x smaller). `DataProvider.getFullArt` is required. The montage still uses the 180x360 portraits (item 7 below).
+
+## Slice 9: art link (`getOperatorArtUrl`)
+`getOperatorArtUrl(id, { elite, size, cacheDir, provider })` returns `{ url, operator, elite, size }` without downloading the art (it needs only the cached
+art listing). `getOperatorArt` also returns `url`. The link is the raw GitHub file, always the original PNG, so `format` does not apply.
+`DataProvider.getFullArtUrl` is required, and `getFullArt` returns `url` as well.
 
 ## Known issues and ideas for later
 
