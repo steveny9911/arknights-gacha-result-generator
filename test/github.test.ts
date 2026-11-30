@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGithubProvider } from "../src/data/github.ts";
 
+const RAW = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsAssets2/cn/assets/dyn/arts/characters";
+
 // These tests pre-seed the cache directory, so they never touch the network.
 let dir: string;
 beforeEach(async () => {
@@ -74,13 +76,13 @@ test("getFullArt picks the file from the cached listing and reports the elite an
   const art = await createGithubProvider({ cacheDir: dir }).getFullArt("char_001_test", { elite: 2, size: "half" });
   expect(new TextDecoder().decode(art.image)).toBe("art2");
   expect([art.elite, art.size]).toEqual([2, "full"]);
-  expect(art.url).toEndWith("/assets/dyn/arts/characters/char_001_test/char_001_test_2.png");
+  expect(art.url).toBe(`${RAW}/char_001_test/char_001_test_2.png`);
 });
 
 test("getFullArtUrl returns the link for the same file without downloading the image", async () => {
   await seed("art/char_001_test/listing.json", { tree: [{ path: "char_001_test_1.png" }, { path: "char_001_test_2.png" }] });
   const art = await createGithubProvider({ cacheDir: dir }).getFullArtUrl("char_001_test", { elite: 1, size: "full" });
-  expect(art.url).toEndWith("/assets/dyn/arts/characters/char_001_test/char_001_test_1.png");
+  expect(art.url).toBe(`${RAW}/char_001_test/char_001_test_1.png`);
   expect([art.elite, art.size]).toEqual([1, "full"]);
 });
 

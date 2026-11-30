@@ -92,27 +92,21 @@ export interface GetOperatorArtOptions {
   provider?: DataProvider;
 }
 
-export interface OperatorArt {
-  /** Full-body art with a transparent background, PNG or WebP bytes per `format`. */
-  image: Uint8Array;
-  /** Link to the original PNG, whatever the `format`. */
+export interface OperatorArtUrl {
+  /** Link to the original PNG. `getOperatorArtUrl` downloads nothing to get it. */
   url: string;
   operator: Operator;
   /** The art that was found, which can differ from the one asked for. */
   elite: ArtElite;
   size: ArtSize;
+}
+
+export interface OperatorArt extends OperatorArtUrl {
+  /** Full-body art with a transparent background, PNG or WebP bytes per `format`. `url` is the PNG even for WebP. */
+  image: Uint8Array;
 }
 
 export type GetOperatorArtUrlOptions = Omit<GetOperatorArtOptions, "format">;
-
-export interface OperatorArtUrl {
-  /** Link to the original PNG. Nothing is downloaded to get it. */
-  url: string;
-  operator: Operator;
-  /** The art that was found, which can differ from the one asked for. */
-  elite: ArtElite;
-  size: ArtSize;
-}
 
 /** Looks up the operator and fills in the defaults shared by the art functions. */
 async function artRequest(id: string, opts: GetOperatorArtUrlOptions) {

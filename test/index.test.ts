@@ -20,7 +20,7 @@ const fakeProvider: DataProvider = {
   getOperators: async () => operators,
   getPortrait: () => png(180, 360),
   getFullArt: async (_id, want) => ({ image: await png(64, 64), url: "https://example.test/art.png", ...want }),
-  getFullArtUrl: async (_id, want) => ({ url: "https://example.test/art.png", ...want }),
+  getFullArtUrl: async (_id, want) => ({ url: "https://example.test/link.png", ...want }),
   getClassIcon: () => png(108, 109),
   getStars: () => png(100, 30),
   getPanelImage: async () => undefined,
@@ -83,7 +83,7 @@ describe("getOperatorArt", () => {
     const art = await getOperatorArt("char_6", { provider, elite: 2, size: "half" });
     expect(asked).toEqual([{ elite: 2, size: "half" }]);
     expect(art.image).toBe(original);
-    expect(art.url).toBe("https://example.test/art.png");
+    expect(art.url).toBe("https://example.test/art.png"); // from getFullArt, not getFullArtUrl
     expect(art.operator).toEqual(operators.char_6!);
     expect([art.elite, art.size]).toEqual([1, "full"]);
   });
@@ -92,6 +92,7 @@ describe("getOperatorArt", () => {
     const art = await getOperatorArt("char_5", { provider: fakeProvider, format: "webp" });
     const meta = await sharp(art.image).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["webp", 64, 64]);
+    expect(art.url).toEndWith(".png");
   });
 
   test("an unknown id is an error", async () => {
