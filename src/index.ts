@@ -23,6 +23,8 @@ export interface GenerateOptions {
   rng?: Rng;
   /** Output format. Default "png". */
   format?: "png" | "webp";
+  /** Also return the ten pulls' 6-star operators' voice lines (Japanese audio, English text, GACHA). Default false. */
+  voiceLines?: boolean;
   /** Where the default provider caches downloads. Default `./cache`. Ignored when `provider` is set. */
   cacheDir?: string;
   /** Defaults to the GitHub-backed, disk-cached provider. */
@@ -36,6 +38,8 @@ export interface GenerateResult {
   pulls: Operator[];
   /** Pity after the last pull, 0 to 98. Pass it as `startPity` to chain into the next ten-pull. */
   finalPity: number;
+  /** Only when `voiceLines` is true: one entry per 6-star pull, in pull order, with `getOperatorVoice`'s defaults. */
+  voiceLines?: OperatorVoice[];
 }
 
 /** One default provider per cache folder, so repeated calls (a long-running bot) reuse the parsed table and listing. */
@@ -77,7 +81,9 @@ export async function generateTenPullImage(opts: GenerateOptions = {}): Promise<
   const [halftoneMask, ...panels] = await Promise.all([provider.getHalftoneMask(), ...tiers.map((tier) => provider.getPanelImage(tier))]);
   const panelImages = Object.fromEntries(tiers.flatMap((tier, i) => (panels[i] ? [[tier, panels[i]]] : [])));
   const image = await renderMontage(entries, { format: opts.format, halftoneMask, panelImages, rng: opts.rng });
-  return { image, pulls, finalPity: result.finalPity };
+  if (!opts.voiceLines) return { image, pulls, finalPity: result.finalPity };
+  const sixStars = pulls.filter((operator) => operator.rarity === 6).map((operator) => operator.id);
+  return { image, pulls, finalPity: result.finalPity, voiceLines: await getOperatorVoice(sixStars, { provider }) };
 }
 
 export interface GetOperatorArtOptions {

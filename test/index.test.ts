@@ -49,6 +49,27 @@ describe("generateTenPullImage", () => {
     expect(Buffer.from(a.image).equals(Buffer.from(b.image))).toBe(true);
   });
 
+  test("voiceLines is left out unless asked for", async () => {
+    const result = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(1) });
+    expect("voiceLines" in result).toBe(false);
+  });
+
+  test("voiceLines returns the voice lines of the 6-star pulls, in pull order", async () => {
+    const { pulls, voiceLines } = await generateTenPullImage({ provider: fakeProvider, rng: seededRng(1), startPity: 98, voiceLines: true });
+    const sixStars = pulls.filter((op) => op.rarity === 6);
+    expect(sixStars.length).toBeGreaterThan(0);
+    expect(voiceLines!.map((v) => v.operator.id)).toEqual(sixStars.map((op) => op.id));
+    expect(voiceLines![0]!.lines).toHaveLength(1);
+  });
+
+  test("voiceLines is an empty list when there is no 6-star", async () => {
+    const banner = { pool: { 3: ["char_3"], 4: ["char_4"], 5: ["char_5"], 6: ["char_6"] } };
+    // Pity 0 and this seed gives no 6-star in ten pulls; if the seed ever changes, the check below says so.
+    const { pulls, voiceLines } = await generateTenPullImage({ provider: fakeProvider, banner, rng: seededRng(2), voiceLines: true });
+    expect(pulls.some((op) => op.rarity === 6)).toBe(false);
+    expect(voiceLines).toEqual([]);
+  });
+
   test("startPity is honoured", async () => {
     const { pulls, finalPity } = await generateTenPullImage({ provider: fakeProvider, startPity: 98, rng: seededRng(1) });
     expect(pulls[0]!.id).toBe("char_6");
