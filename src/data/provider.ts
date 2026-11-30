@@ -1,5 +1,6 @@
 import type { Operator, Profession, Tier } from "../types.ts";
 import type { ArtChoice } from "./images.ts";
+import type { VoiceLine, VoiceWant } from "./voice.ts";
 
 /**
  * Where operator data and images come from. The renderer and public API only
@@ -15,6 +16,8 @@ export interface DataProvider {
   getFullArt(operatorId: string, want: ArtChoice): Promise<ArtChoice & { image: Uint8Array; url: string }>;
   /** Link to the same art as `getFullArt`, without downloading it. */
   getFullArtUrl(operatorId: string, want: ArtChoice): Promise<ArtChoice & { url: string }>;
+  /** Voice lines of one operator for the wanted places, with links to the mp3s. Lines with no audio in any language are left out. */
+  getVoiceLines(operatorId: string, want: VoiceWant): Promise<VoiceLine[]>;
   /** Class icon image bytes (PNG) for a profession: black glyph on a white tile. */
   getClassIcon(profession: Profession): Promise<Uint8Array>;
   /** Row of white stars (PNG, transparent) for a tier. */

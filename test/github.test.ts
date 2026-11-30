@@ -90,3 +90,54 @@ test("a truncated art listing is an error", async () => {
   await seed("art/char_001_test/listing.json", { tree: [], truncated: true });
   await expect(createGithubProvider({ cacheDir: dir }).getFullArt("char_001_test", { elite: 2, size: "full" })).rejects.toThrow("truncated");
 });
+
+const voiceRow = (wordKey: string, voiceId: string, title: string, text: string) => ({ wordKey, voiceId, place: "GACHA", title, text });
+const seedVoice = async () => {
+  await seed("voice_lines_cn.json", [voiceRow("char_001_test", "CN_011", "干员报到", "博士"), voiceRow("char_002_other", "CN_011", "干员报到", "别人")]);
+  await seed("voice_lines_en.json", [voiceRow("char_001_test", "CN_011", "Onboard", "Doctor")]);
+};
+const AUDIO = "https://raw.githubusercontent.com/ArknightsAssets/ArknightsAssets2/voice/assets/dyn/audio/sound_beta_2";
+const want = { lang: "jp", textLang: "en", place: ["GACHA"] } as const;
+
+test("getVoiceLines returns the operator's line with English text and the Japanese mp3 link", async () => {
+  await seedVoice();
+  await seed("voice/jp/char_001_test/listing.json", { tree: [{ path: "cn_011.mp3" }] });
+  const lines = await createGithubProvider({ cacheDir: dir }).getVoiceLines("char_001_test", want);
+  expect(lines).toEqual([
+    { id: "CN_011", place: "GACHA", title: "Onboard", text: "Doctor", lang: "jp", textLang: "en", url: `${AUDIO}/voice/char_001_test/cn_011.mp3` },
+  ]);
+});
+
+test("getVoiceLines falls back to Chinese text and to another voice language, and reports both", async () => {
+  await seedVoice();
+  await seed("voice_lines_en.json", []);
+  await seed("voice/jp/char_001_test/listing.json", { tree: [] });
+  await seed("voice/cn/char_001_test/listing.json", { tree: [{ path: "cn_011.mp3" }] });
+  const [line] = await createGithubProvider({ cacheDir: dir }).getVoiceLines("char_001_test", want);
+  expect([line!.text, line!.textLang, line!.lang]).toEqual(["博士", "cn", "cn"]);
+  expect(line!.url).toBe(`${AUDIO}/voice_cn/char_001_test/cn_011.mp3`);
+});
+
+test("getVoiceLines leaves out lines with no audio, and other places and operators", async () => {
+  await seedVoice();
+  for (const lang of ["jp", "cn", "en", "kr"]) await seed(`voice/${lang}/char_001_test/listing.json`, { tree: [] });
+  const provider = createGithubProvider({ cacheDir: dir });
+  expect(await provider.getVoiceLines("char_001_test", want)).toEqual([]);
+  expect(await provider.getVoiceLines("char_001_test", { ...want, place: [] })).toEqual([]);
+});
+
+test("a voice folder that doesn't exist counts as no audio, and is remembered", async () => {
+  await seedVoice();
+  await seed("voice/cn/char_001_test/listing.json", { tree: [{ path: "cn_011.mp3" }] });
+  const realFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = (async () => (requests++, new Response("{}", { status: 404, statusText: "Not Found" }))) as unknown as typeof fetch;
+  try {
+    const provider = createGithubProvider({ cacheDir: dir });
+    expect((await provider.getVoiceLines("char_001_test", want))[0]!.lang).toBe("cn");
+    expect((await provider.getVoiceLines("char_001_test", want))[0]!.lang).toBe("cn");
+    expect(requests).toBe(1); // the jp listing, asked once
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

@@ -7,6 +7,8 @@
 //                                         assets/dyn/arts/rarity_hub/
 //                                         assets/dyn/arts/[pack]cmgachapool/rgba/
 //                                         assets/dyn/ui/recruit/gacha_result/
+//   voice lines : tables  Kengxxiao/ArknightsGameData zh_CN/.../charword_table.json, ArknightsAssets/ArknightsGamedata en/...
+//                 mp3s    ArknightsAssets2 (voice branch) assets/dyn/audio/sound_beta_2/<voice folder>/<id>/
 // Downloads are cached on disk under `cacheDir`, so only the first run needs the network.
 // The operator table and portrait listing refresh after 7 days; images are kept for good.
 import type { Profession, Tier } from "../types.ts";
@@ -14,12 +16,18 @@ import { parseCharacterTable } from "./character-table.ts";
 import { fetchCached } from "./fetch-cache.ts";
 import { type ArtChoice, classIconFile, PANEL_FILES, pickArtFile, pickPortraitFile, starsFile } from "./images.ts";
 import type { DataProvider } from "./provider.ts";
+import { parseVoiceTable, type VoiceLang, type VoiceLine, type VoiceRow, type VoiceTextLang, type VoiceWant, voiceFile, voiceLangOrder } from "./voice.ts";
 
 const CHARACTER_TABLE_URL =
   "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/character_table.json";
 
 const EN_CHARACTER_TABLE_URL =
   "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/master/en/gamedata/excel/character_table.json";
+
+const VOICE_TABLE_URLS: Record<VoiceTextLang, string> = {
+  cn: "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/charword_table.json",
+  en: "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/master/en/gamedata/excel/charword_table.json",
+};
 
 const ASSETS_REPO = "ArknightsAssets/ArknightsAssets2";
 const ASSETS_BRANCH = "cn";
@@ -30,15 +38,23 @@ const STARS_DIR = "assets/dyn/arts/rarity_hub";
 const RESULT_DIR = "assets/dyn/ui/recruit/gacha_result";
 const EFFECTS_DIR = "assets/dyn/arts/[pack]cmgachapool/rgba";
 const HALFTONE_FILE = "light_halftone_mask.png";
+const VOICE_BRANCH = "voice";
+const VOICE_DIR = "assets/dyn/audio/sound_beta_2";
+/** Voice language -> its folder under `VOICE_DIR`. */
+const VOICE_FOLDERS: Record<VoiceLang, string> = { jp: "voice", cn: "voice_cn", en: "voice_en", kr: "voice_kr" };
 
-const rawUrl = (dir: string, file: string) =>
-  `https://raw.githubusercontent.com/${ASSETS_REPO}/${ASSETS_BRANCH}/${encodeURI(dir)}/${encodeURIComponent(file)}`;
+const rawUrl = (dir: string, file: string, branch = ASSETS_BRANCH) =>
+  `https://raw.githubusercontent.com/${ASSETS_REPO}/${branch}/${encodeURI(dir)}/${encodeURIComponent(file)}`;
 
 /** One request lists a whole folder (up to 100k entries, unlike the 1000-entry contents API). */
 const portraitListingUrl = `https://api.github.com/repos/${ASSETS_REPO}/git/trees/${ASSETS_BRANCH}:${PORTRAIT_DIR}`;
 
 /** One request lists an operator's art folder. */
 const artListingUrl = (id: string) => `https://api.github.com/repos/${ASSETS_REPO}/git/trees/${ASSETS_BRANCH}:${ART_DIR}/${id}`;
+
+/** One request lists an operator's voice folder in one language. */
+const voiceListingUrl = (lang: VoiceLang, id: string) =>
+  `https://api.github.com/repos/${ASSETS_REPO}/git/trees/${VOICE_BRANCH}:${VOICE_DIR}/${VOICE_FOLDERS[lang]}/${id}`;
 
 /** The character table and listings are re-downloaded after this long. Images never change, so they never expire. */
 const TABLE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -116,6 +132,39 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
   const loadArtFiles = async (id: string) =>
     fileNames(await fetchCached(artListingUrl(id), `${cacheDir}/art/${id}/listing.json`, tableOptions), `art listing for ${id}`);
 
+  /** Voice table rows for one text language. The 11 to 13 MB table is cached as just the rows we keep. */
+  const loadVoiceTable = memoFor(TABLE_MAX_AGE_MS, async () => {
+    const load = async (textLang: VoiceTextLang) => {
+      const bytes = await fetchCached(VOICE_TABLE_URLS[textLang], `${cacheDir}/voice_lines_${textLang}.json`, {
+        ...tableOptions,
+        transform: (body) => new TextEncoder().encode(JSON.stringify(parseVoiceTable(JSON.parse(new TextDecoder().decode(body))))),
+      });
+      return JSON.parse(new TextDecoder().decode(bytes)) as VoiceRow[];
+    };
+    return { cn: await load("cn"), en: await load("en").catch((): VoiceRow[] => []) };
+  });
+
+  /** File names in one operator's voice folder. A missing folder (the operator has no audio in that language) is an empty set. */
+  const loadVoiceFiles = async (lang: VoiceLang, id: string) => {
+    const url = voiceListingUrl(lang, id);
+    const path = `${cacheDir}/voice/${lang}/${id}/listing.json`;
+    try {
+      return fileNames(await fetchCached(url, path, tableOptions), `voice listing for ${id}`);
+    } catch (error) {
+      if (!/failed: 404/.test(String(error))) throw error;
+      await Bun.write(path, JSON.stringify({ tree: [] })); // remember it, so we don't ask GitHub again
+      return new Set<string>();
+    }
+  };
+
+  /** The first language, from `lang` on, that has this line's audio. */
+  const findVoice = async (lang: VoiceLang, id: string, file: string) => {
+    for (const candidate of voiceLangOrder(lang)) {
+      if ((await loadVoiceFiles(candidate, id)).has(file)) return { lang: candidate, url: rawUrl(`${VOICE_DIR}/${VOICE_FOLDERS[candidate]}/${id}`, file, VOICE_BRANCH) };
+    }
+    return undefined;
+  };
+
   /** Chooses the art file for `want` and its download link. */
   const pickArt = async (id: string, want: ArtChoice) => {
     const art = pickArtFile(id, await loadArtFiles(id), want);
@@ -139,6 +188,21 @@ export function createGithubProvider(opts: GithubProviderOptions = {}): DataProv
     async getFullArtUrl(id, want: ArtChoice) {
       const { url, elite, size } = await pickArt(id, want);
       return { url, elite, size };
+    },
+    async getVoiceLines(id, want: VoiceWant) {
+      const table = await loadVoiceTable();
+      // The Chinese table has every line; English text is used where it has the same line.
+      const english = new Map(table.en.map((row) => [`${row.wordKey}/${row.voiceId}`, row]));
+      const lines: VoiceLine[] = [];
+      for (const row of table.cn) {
+        if (row.wordKey !== id || !want.place.includes(row.place)) continue;
+        const voice = await findVoice(want.lang, id, voiceFile(row.voiceId));
+        if (!voice) continue;
+        const text = want.textLang === "en" ? english.get(`${row.wordKey}/${row.voiceId}`) : undefined;
+        const { title, text: words } = text ?? row;
+        lines.push({ id: row.voiceId, place: row.place, title, text: words, textLang: text ? "en" : "cn", ...voice });
+      }
+      return lines;
     },
     getClassIcon(profession: Profession) {
       const file = classIconFile(profession);
